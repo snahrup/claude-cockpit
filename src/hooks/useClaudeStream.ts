@@ -123,25 +123,31 @@ export function useClaudeStream(
           console.debug("Claude stderr:", data);
         });
 
+        // Handle process close
+        command.on("close", (data) => {
+          // Process any remaining buffered data
+          if (lineBufferRef.current.trim()) {
+            processLine(lineBufferRef.current);
+            lineBufferRef.current = "";
+          }
+
+          childRef.current = null;
+          setIsStreaming(false);
+
+          if (data.code !== 0 && !abortedRef.current) {
+            setError(`Claude exited with code ${data.code}`);
+          }
+        });
+
+        command.on("error", (error) => {
+          childRef.current = null;
+          setIsStreaming(false);
+          setError(`Claude error: ${error}`);
+        });
+
         // Spawn the process
         const child = await command.spawn();
         childRef.current = child;
-
-        // Wait for the process to complete
-        const status = await child.status;
-
-        // Process any remaining buffered data
-        if (lineBufferRef.current.trim()) {
-          processLine(lineBufferRef.current);
-          lineBufferRef.current = "";
-        }
-
-        childRef.current = null;
-        setIsStreaming(false);
-
-        if (status.code !== 0 && !abortedRef.current) {
-          setError(`Claude exited with code ${status.code}`);
-        }
       } catch (err) {
         childRef.current = null;
         setIsStreaming(false);
