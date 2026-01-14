@@ -1,0 +1,16 @@
+# Ignore large build artifacts
+node_modules/
+dist/
+target/
+src-tauri/target/
+src-tauri/gen/
+
+# IDE and cache
+.git/
+.vscode/
+.idea/
+.windsurf/
+
+# Logs and temporary
+*.log
+*.tmp

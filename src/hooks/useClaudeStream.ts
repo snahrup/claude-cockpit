@@ -1,7 +1,26 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { Command, Child } from "@tauri-apps/plugin-shell";
+import { writeTextFile, BaseDirectory } from "@tauri-apps/plugin-fs";
 import { MessageAccumulator, parseStreamLine } from "../lib/streamParser";
 import type { Message } from "../lib/types";
+
+// Debug logging to file so we can see what's happening
+const LOG_FILE = "claude-cockpit-debug.log";
+let logBuffer: string[] = [];
+
+async function debugLog(message: string) {
+  const timestamp = new Date().toISOString();
+  const logLine = `[${timestamp}] ${message}`;
+  console.log(logLine);
+  logBuffer.push(logLine);
+
+  // Write to file every time (for real-time debugging)
+  try {
+    await writeTextFile(LOG_FILE, logBuffer.join("\n"), { baseDir: BaseDirectory.Temp });
+  } catch (e) {
+    console.error("Failed to write log:", e);
+  }
+}
 
 interface UseClaudeStreamOptions {
   workingDirectory: string;
@@ -33,6 +52,10 @@ export function useClaudeStream(
   const abortedRef = useRef(false);
   const lineBufferRef = useRef("");
 
+  // Track if we have already initialized the directory for this session
+  // This prevents re-indexing the entire codebase on every message
+  const dirInitializedRef = useRef(false);
+
   const updateMessages = useCallback(() => {
     setMessages(accumulatorRef.current.getMessages());
   }, []);
@@ -56,7 +79,14 @@ export function useClaudeStream(
 
   const sendMessage = useCallback(
     async (text: string) => {
-      if (isStreaming) return;
+      debugLog(`=== sendMessage called ===`);
+      debugLog(`Message: "${text.substring(0, 100)}..."`);
+      debugLog(`isStreaming: ${isStreaming}, sessionId: ${sessionId}, resumeSessionId: ${resumeSessionId}`);
+
+      if (isStreaming) {
+        debugLog("BLOCKED: Already streaming");
+        return;
+      }
 
       setError(null);
       setIsStreaming(true);
@@ -68,15 +98,22 @@ export function useClaudeStream(
       updateMessages();
 
       // Build claude command args
+      // REMOVED: --verbose (causes buffer bloat and slowdowns)
       const args: string[] = [
         "--output-format",
         "stream-json",
-        "--verbose",
       ];
 
-      // Add directory access
-      if (workingDirectory) {
+      // CRITICAL OPTIMIZATION: Only add directory context if:
+      // 1. We haven't initialized it yet in this React lifecycle
+      // 2. AND we aren't resuming an existing session (which already has context)
+      // This prevents re-indexing the entire codebase on every message.
+      const shouldAddDir = workingDirectory && !dirInitializedRef.current && !resumeSessionId && !sessionId;
+      debugLog(`shouldAddDir: ${shouldAddDir} (workDir: ${!!workingDirectory}, dirInit: ${dirInitializedRef.current})`);
+
+      if (shouldAddDir) {
         args.push("--add-dir", workingDirectory);
+        dirInitializedRef.current = true;
       }
 
       // Add model selection
@@ -94,16 +131,26 @@ export function useClaudeStream(
       // Add the prompt as positional argument
       args.push(text);
 
+      debugLog(`Spawning claude with args: ${JSON.stringify(args)}`);
+
       try {
         const command = Command.create("claude", args, {
           cwd: workingDirectory || undefined
         });
 
         // Create a promise that resolves when process completes
+        const startTime = Date.now();
         const processComplete = new Promise<{ code: number | null; error?: string }>((resolve) => {
           // Listen to stdout for streaming data
           command.stdout.on("data", (data: string) => {
-            if (abortedRef.current) return;
+            const elapsed = Date.now() - startTime;
+            debugLog(`[+${elapsed}ms] STDOUT received: ${data.length} bytes`);
+            debugLog(`[+${elapsed}ms] STDOUT preview: ${data.substring(0, 200).replace(/\n/g, '\\n')}...`);
+
+            if (abortedRef.current) {
+              debugLog(`[+${elapsed}ms] STDOUT ignored (aborted)`);
+              return;
+            }
 
             // Buffer partial lines and process complete lines
             lineBufferRef.current += data;
@@ -111,6 +158,8 @@ export function useClaudeStream(
 
             // Keep the last partial line in the buffer
             lineBufferRef.current = lines.pop() || "";
+
+            debugLog(`[+${elapsed}ms] Processing ${lines.length} complete lines, buffer has ${lineBufferRef.current.length} bytes remaining`);
 
             // Process complete lines
             for (const line of lines) {
@@ -122,13 +171,18 @@ export function useClaudeStream(
 
           // Listen to stderr
           command.stderr.on("data", (data: string) => {
-            console.debug("Claude stderr:", data);
+            const elapsed = Date.now() - startTime;
+            debugLog(`[+${elapsed}ms] STDERR: ${data}`);
           });
 
           // Handle process close
           command.on("close", (data) => {
+            const elapsed = Date.now() - startTime;
+            debugLog(`[+${elapsed}ms] PROCESS CLOSED with code: ${data.code}`);
+
             // Process any remaining buffered data
             if (lineBufferRef.current.trim()) {
+              debugLog(`[+${elapsed}ms] Processing remaining buffer: ${lineBufferRef.current.length} bytes`);
               processLine(lineBufferRef.current);
               lineBufferRef.current = "";
             }
@@ -136,13 +190,17 @@ export function useClaudeStream(
           });
 
           command.on("error", (err) => {
+            const elapsed = Date.now() - startTime;
+            debugLog(`[+${elapsed}ms] PROCESS ERROR: ${err}`);
             resolve({ code: -1, error: String(err) });
           });
         });
 
         // Spawn the process
+        debugLog(`Spawning process now...`);
         const child = await command.spawn();
         childRef.current = child;
+        debugLog(`Process spawned successfully, PID: ${child.pid}`);
 
         // Wait for process to complete
         const result = await processComplete;
@@ -177,6 +235,7 @@ export function useClaudeStream(
     accumulatorRef.current.reset();
     setMessages([]);
     setSessionId(null);
+    dirInitializedRef.current = false; // Reset so next session re-adds directory
   }, []);
 
   // Cleanup on unmount
