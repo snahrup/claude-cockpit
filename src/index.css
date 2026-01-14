@@ -3,12 +3,49 @@
 @tailwind utilities;
 
 :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  /* Surface colors */
+  --color-surface: #FFFFFF;
+  --color-surface-secondary: #F5F4F1;
+  --color-surface-tertiary: #EFEEE9;
+  --color-surface-cream: #FAF9F6;
+
+  /* Ink colors */
+  --color-ink-900: #1A1915;
+  --color-ink-800: #2D2D2A;
+  --color-ink-700: #4A4A45;
+  --color-ink-600: #666661;
+  --color-ink-500: #7A7A75;
+  --color-ink-400: #9B9B96;
+
+  /* Muted colors */
+  --color-muted: #6B6B66;
+  --color-muted-light: #9B9B96;
+
+  /* Accent colors (Claude orange) */
+  --color-accent: #D97757;
+  --color-accent-hover: #CC785C;
+  --color-accent-light: #F5D0C5;
+  --color-accent-subtle: #FDF4F1;
+
+  /* Status colors */
+  --color-error: #DC2626;
+  --color-error-light: #FEE2E2;
+  --color-success: #16A34A;
+  --color-success-light: #DCFCE7;
+  --color-info: #2563EB;
+  --color-info-light: #DBEAFE;
+
+  /* Shadows */
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.08);
+  --shadow-elevated: 0 8px 32px rgba(0, 0, 0, 0.12);
+
+  font-family: "Söhne", ui-sans-serif, system-ui, -apple-system, Inter, sans-serif;
   line-height: 1.5;
   font-weight: 400;
 
-  color: #e5e5e5;
-  background-color: #1a1a1a;
+  color: var(--color-ink-900);
+  background-color: var(--color-surface);
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -26,26 +63,42 @@ body {
   overflow: hidden;
 }
 
+/* Monospace font */
+code, pre, textarea.mono, input.mono {
+  font-family: "Söhne Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 /* Custom scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #262626;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #404040;
-  border-radius: 4px;
+  background: #D1D1CC;
+  border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #525252;
+  background: #9B9B96;
 }
 
 /* Selection styling */
 ::selection {
-  background-color: #d97706;
-  color: #1a1a1a;
+  background-color: var(--color-accent);
+  color: white;
+}
+
+/* Shimmer animation for loading */
+@keyframes shimmer {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+
+.animate-shimmer {
+  animation: shimmer 1.4s linear infinite;
 }

@@ -23,50 +23,62 @@ export function DirectoryPicker({
     }
   };
 
-  const displayPath = currentDirectory
-    ? currentDirectory.length > 40
-      ? "..." + currentDirectory.slice(-37)
-      : currentDirectory
-    : "No directory selected";
+  const formatPath = (path: string) => {
+    if (!path) return "Select a directory";
+    const parts = path.split(/[\\/]+/).filter(Boolean);
+    const tail = parts.slice(-2).join("/");
+    return `/${tail || path}`;
+  };
 
   return (
-    <div className="p-3 border-b border-neutral-700">
-      <div className="flex items-center gap-2 mb-2">
-        <span className="text-neutral-400 text-xs uppercase tracking-wider">
+    <div className="py-2">
+      <div className="flex items-center gap-2 mb-2 px-1">
+        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-muted" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+        </svg>
+        <span className="text-xs font-medium text-ink-600">
           Working Directory
         </span>
       </div>
 
-      <div className="flex items-center gap-2">
-        <div
-          className="flex-1 bg-neutral-800 px-3 py-2 rounded text-sm text-neutral-300 truncate cursor-pointer hover:bg-neutral-700 transition-colors"
-          onClick={handleBrowse}
-          title={currentDirectory || "Click to select directory"}
-        >
-          📁 {displayPath}
-        </div>
-        <button
-          onClick={handleBrowse}
-          className="px-3 py-2 bg-neutral-700 hover:bg-neutral-600 text-neutral-200 rounded text-sm transition-colors"
-        >
-          Browse
-        </button>
-      </div>
+      <button
+        onClick={handleBrowse}
+        className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl border border-ink-900/10 bg-surface hover:bg-surface-tertiary hover:border-ink-900/20 transition-colors text-left"
+        title={currentDirectory || "Click to select directory"}
+      >
+        <svg viewBox="0 0 24 24" className="h-4 w-4 text-accent shrink-0" fill="currentColor">
+          <path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z" />
+        </svg>
+        <span className="flex-1 text-sm text-ink-700 truncate">
+          {formatPath(currentDirectory)}
+        </span>
+        <svg viewBox="0 0 24 24" className="h-4 w-4 text-muted shrink-0" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M9 18l6-6-6-6" />
+        </svg>
+      </button>
 
       {recentDirectories.length > 0 && (
         <div className="mt-2">
-          <div className="text-neutral-500 text-xs mb-1">Recent:</div>
-          <div className="flex flex-wrap gap-1">
-            {recentDirectories.slice(0, 5).map((dir) => {
+          <div className="text-xs text-muted px-1 mb-1.5">Recent</div>
+          <div className="flex flex-col gap-1">
+            {recentDirectories.slice(0, 3).map((dir) => {
               const shortName = dir.split(/[/\\]/).pop() || dir;
+              const isActive = dir === currentDirectory;
               return (
                 <button
                   key={dir}
                   onClick={() => onSelectDirectory(dir)}
-                  className="px-2 py-1 bg-neutral-800 hover:bg-neutral-700 text-neutral-400 hover:text-neutral-200 rounded text-xs transition-colors truncate max-w-[120px]"
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg text-left transition-colors ${
+                    isActive
+                      ? "bg-accent-subtle border border-accent/20 text-ink-800"
+                      : "hover:bg-surface-tertiary text-ink-600 hover:text-ink-800"
+                  }`}
                   title={dir}
                 >
-                  {shortName}
+                  <svg viewBox="0 0 24 24" className={`h-3.5 w-3.5 shrink-0 ${isActive ? "text-accent" : "text-muted"}`} fill="currentColor">
+                    <path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z" />
+                  </svg>
+                  <span className="text-xs truncate">{shortName}</span>
                 </button>
               );
             })}

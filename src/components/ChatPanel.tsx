@@ -21,12 +21,15 @@ function renderContentBlock(block: ContentBlock, index: number) {
       return (
         <div
           key={index}
-          className="mt-2 p-2 bg-neutral-800 rounded border border-neutral-700 text-sm"
+          className="mt-3 rounded-xl border border-ink-900/10 bg-surface-secondary overflow-hidden"
         >
-          <div className="text-amber-500 font-mono text-xs mb-1">
-            Tool: {block.name}
+          <div className="flex items-center gap-2 px-3 py-2 border-b border-ink-900/10 bg-surface-tertiary">
+            <svg viewBox="0 0 24 24" className="h-4 w-4 text-accent" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+            </svg>
+            <span className="text-xs font-medium text-ink-700">{block.name}</span>
           </div>
-          <pre className="text-neutral-400 overflow-x-auto text-xs">
+          <pre className="p-3 text-xs text-ink-600 overflow-x-auto font-mono">
             {JSON.stringify(block.input, null, 2)}
           </pre>
         </div>
@@ -35,12 +38,15 @@ function renderContentBlock(block: ContentBlock, index: number) {
       return (
         <div
           key={index}
-          className="mt-2 p-2 bg-neutral-800 rounded border border-neutral-700 text-sm"
+          className="mt-3 rounded-xl border border-ink-900/10 bg-surface-secondary overflow-hidden"
         >
-          <div className="text-green-500 font-mono text-xs mb-1">
-            Result
+          <div className="flex items-center gap-2 px-3 py-2 border-b border-ink-900/10 bg-success-light">
+            <svg viewBox="0 0 24 24" className="h-4 w-4 text-success" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M5 12l4 4L19 6" />
+            </svg>
+            <span className="text-xs font-medium text-success">Result</span>
           </div>
-          <pre className="text-neutral-400 overflow-x-auto text-xs max-h-40 overflow-y-auto">
+          <pre className="p-3 text-xs text-ink-600 overflow-x-auto max-h-40 overflow-y-auto font-mono">
             {block.content}
           </pre>
         </div>
@@ -56,10 +62,10 @@ function MessageBubble({ message }: { message: Message }) {
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"} mb-4`}>
       <div
-        className={`max-w-[85%] px-4 py-3 rounded-lg ${
+        className={`max-w-[85%] px-4 py-3 rounded-2xl ${
           isUser
-            ? "bg-amber-600 text-white"
-            : "bg-neutral-800 text-neutral-100 border border-neutral-700"
+            ? "bg-accent text-white"
+            : "bg-surface text-ink-800 border border-ink-900/10 shadow-soft"
         }`}
       >
         {message.content.map((block, i) => renderContentBlock(block, i))}
@@ -89,7 +95,7 @@ export function ChatPanel({
     const textarea = textareaRef.current;
     if (textarea) {
       textarea.style.height = "auto";
-      textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`;
+      textarea.style.height = `${Math.min(textarea.scrollHeight, 252)}px`;
     }
   }, [input]);
 
@@ -111,73 +117,98 @@ export function ChatPanel({
   return (
     <div className="flex flex-col h-full">
       {/* Messages area */}
-      <div className="flex-1 overflow-y-auto p-4">
-        {messages.length === 0 ? (
-          <div className="flex items-center justify-center h-full text-neutral-500">
-            <div className="text-center">
-              <div className="text-4xl mb-4">✈️</div>
-              <div className="text-lg font-medium">Welcome to Claude Cockpit</div>
-              <div className="text-sm mt-2">
-                Start a conversation or select a working directory
+      <div className="flex-1 overflow-y-auto px-8 pb-40 pt-6">
+        <div className="mx-auto max-w-3xl">
+          {messages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 text-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-accent/10 text-accent text-3xl mb-4">
+                ✈
+              </div>
+              <div className="text-lg font-medium text-ink-700">No messages yet</div>
+              <p className="mt-2 text-sm text-muted">
+                Start a conversation with Claude
+              </p>
+            </div>
+          ) : (
+            <>
+              {messages.map((msg, i) => (
+                <MessageBubble key={i} message={msg} />
+              ))}
+            </>
+          )}
+
+          {/* Streaming indicator with shimmer */}
+          {isStreaming && (
+            <div className="flex justify-start mb-4">
+              <div className="bg-surface text-ink-800 border border-ink-900/10 shadow-soft px-4 py-3 rounded-2xl">
+                <div className="flex flex-col gap-2">
+                  <div className="relative h-3 w-48 overflow-hidden rounded-full bg-ink-900/10">
+                    <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-ink-900/20 to-transparent animate-shimmer" />
+                  </div>
+                  <div className="relative h-3 w-64 overflow-hidden rounded-full bg-ink-900/10">
+                    <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-ink-900/20 to-transparent animate-shimmer" />
+                  </div>
+                  <div className="relative h-3 w-32 overflow-hidden rounded-full bg-ink-900/10">
+                    <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-ink-900/20 to-transparent animate-shimmer" />
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        ) : (
-          <>
-            {messages.map((msg, i) => (
-              <MessageBubble key={i} message={msg} />
-            ))}
-          </>
-        )}
+          )}
 
-        {isStreaming && (
-          <div className="flex items-center text-neutral-400 text-sm">
-            <div className="animate-pulse mr-2">●</div>
-            Claude is thinking...
-          </div>
-        )}
+          {/* Error display */}
+          {error && (
+            <div className="rounded-xl border border-error/20 bg-error-light px-4 py-3 mb-4">
+              <div className="flex items-center gap-2">
+                <svg viewBox="0 0 24 24" className="h-4 w-4 text-error" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 8v4M12 16h.01" />
+                </svg>
+                <span className="text-sm text-error">{error}</span>
+              </div>
+            </div>
+          )}
 
-        {error && (
-          <div className="p-3 bg-red-900/30 border border-red-700 rounded text-red-300 text-sm">
-            {error}
-          </div>
-        )}
-
-        <div ref={messagesEndRef} />
+          <div ref={messagesEndRef} />
+        </div>
       </div>
 
-      {/* Input area */}
-      <div className="border-t border-neutral-700 p-4">
-        <form onSubmit={handleSubmit} className="flex gap-2">
+      {/* Fixed bottom input area */}
+      <section className="fixed bottom-0 right-0 left-[280px] bg-gradient-to-t from-surface-cream via-surface-cream to-transparent pb-6 px-8 pt-8">
+        <div className="mx-auto flex w-full max-w-3xl items-end gap-3 rounded-2xl border border-ink-900/10 bg-surface px-4 py-3 shadow-card">
           <textarea
             ref={textareaRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Message Claude... (Shift+Enter for new line)"
-            className="flex-1 bg-neutral-800 text-neutral-100 rounded-lg px-4 py-3 resize-none focus:outline-none focus:ring-2 focus:ring-amber-600 border border-neutral-700"
+            placeholder="Describe what you want Claude to handle..."
+            className="flex-1 resize-none bg-transparent py-1.5 text-sm text-ink-800 placeholder:text-muted focus:outline-none"
             rows={1}
             disabled={isStreaming}
           />
-          {isStreaming ? (
-            <button
-              type="button"
-              onClick={onStopStream}
-              className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors"
-            >
-              Stop
-            </button>
-          ) : (
-            <button
-              type="submit"
-              disabled={!input.trim()}
-              className="px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:bg-neutral-700 disabled:text-neutral-500 text-white rounded-lg transition-colors"
-            >
-              Send
-            </button>
-          )}
-        </form>
-      </div>
+          <button
+            type="button"
+            onClick={isStreaming ? onStopStream : () => handleSubmit({ preventDefault: () => {} } as FormEvent)}
+            disabled={!isStreaming && !input.trim()}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
+              isStreaming
+                ? "bg-error text-white hover:bg-error/90"
+                : "bg-accent text-white hover:bg-accent-hover disabled:bg-ink-400 disabled:cursor-not-allowed"
+            }`}
+            aria-label={isStreaming ? "Stop" : "Send"}
+          >
+            {isStreaming ? (
+              <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+                <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+                <path d="M3.4 20.6 21 12 3.4 3.4l2.8 7.2L16 12l-9.8 1.4-2.8 7.2Z" fill="currentColor" />
+              </svg>
+            )}
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

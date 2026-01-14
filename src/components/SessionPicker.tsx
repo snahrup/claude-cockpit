@@ -31,62 +31,75 @@ export function SessionPicker({
   currentSessionId,
   onSelectSession,
   onDeleteSession,
-  onNewSession,
 }: SessionPickerProps) {
   return (
-    <div className="p-3 border-b border-neutral-700">
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-neutral-400 text-xs uppercase tracking-wider">
+    <div className="py-2">
+      <div className="flex items-center gap-2 mb-2 px-1">
+        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-muted" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+        <span className="text-xs font-medium text-ink-600">
           Sessions
         </span>
-        <button
-          onClick={onNewSession}
-          className="px-2 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded text-xs transition-colors"
-        >
-          + New
-        </button>
       </div>
 
       {sessions.length === 0 ? (
-        <div className="text-neutral-500 text-sm">No recent sessions</div>
+        <div className="rounded-xl border border-ink-900/5 bg-surface px-4 py-5 text-center text-xs text-muted">
+          No sessions yet. Start by sending a prompt.
+        </div>
       ) : (
-        <div className="space-y-1 max-h-48 overflow-y-auto">
-          {sessions.map((session) => (
-            <div
-              key={session.id}
-              className={`flex items-center justify-between p-2 rounded cursor-pointer transition-colors ${
-                session.id === currentSessionId
-                  ? "bg-amber-600/20 border border-amber-600/50"
-                  : "bg-neutral-800 hover:bg-neutral-700"
-              }`}
-              onClick={() => onSelectSession(session.id)}
-            >
-              <div className="flex-1 min-w-0">
-                <div className="text-sm text-neutral-200 truncate">
-                  {session.workingDirectory
-                    ? session.workingDirectory.split(/[/\\]/).pop()
-                    : "No directory"}
-                </div>
-                <div className="text-xs text-neutral-500 flex items-center gap-2">
-                  <span>{formatDate(session.lastActiveAt)}</span>
-                  <span>•</span>
-                  <span>{session.messageCount} messages</span>
-                  <span>•</span>
-                  <span className="capitalize">{session.model}</span>
+        <div className="flex flex-col gap-1 max-h-48 overflow-y-auto">
+          {sessions.map((session) => {
+            const isActive = session.id === currentSessionId;
+            return (
+              <div
+                key={session.id}
+                className={`group cursor-pointer rounded-xl border px-3 py-2.5 transition-colors ${
+                  isActive
+                    ? "border-accent/30 bg-accent-subtle"
+                    : "border-ink-900/5 bg-surface hover:bg-surface-tertiary"
+                }`}
+                onClick={() => onSelectSession(session.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onSelectSession(session.id);
+                  }
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-col min-w-0 flex-1">
+                    <div className={`text-xs font-medium truncate ${isActive ? "text-accent" : "text-ink-800"}`}>
+                      {session.workingDirectory
+                        ? session.workingDirectory.split(/[/\\]/).pop()
+                        : "No directory"}
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-0.5 text-xs text-muted">
+                      <span>{formatDate(session.lastActiveAt)}</span>
+                      <span className="text-ink-400">•</span>
+                      <span>{session.messageCount} msgs</span>
+                      <span className="text-ink-400">•</span>
+                      <span className="capitalize">{session.model}</span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteSession(session.id);
+                    }}
+                    className="opacity-0 group-hover:opacity-100 p-1.5 rounded-full text-ink-500 hover:bg-ink-900/10 hover:text-error transition-all"
+                    title="Delete session"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M18 6L6 18M6 6l12 12" />
+                    </svg>
+                  </button>
                 </div>
               </div>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDeleteSession(session.id);
-                }}
-                className="ml-2 p-1 text-neutral-500 hover:text-red-400 transition-colors"
-                title="Delete session"
-              >
-                ×
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
