@@ -31,10 +31,28 @@ export function useClaudeStream(
   const accumulatorRef = useRef(new MessageAccumulator());
   const childRef = useRef<Child | null>(null);
   const abortedRef = useRef(false);
+  const lineBufferRef = useRef("");
 
   const updateMessages = useCallback(() => {
     setMessages(accumulatorRef.current.getMessages());
   }, []);
+
+  const processLine = useCallback((line: string) => {
+    const event = parseStreamLine(line);
+    if (event) {
+      accumulatorRef.current.processEvent(event);
+
+      // Check for session init
+      if (event.type === "system" && (event as any).subtype === "init") {
+        setSessionId((event as any).session_id);
+      } else if (event.type === "init") {
+        setSessionId((event as any).session_id);
+      }
+
+      // Update UI after each event
+      updateMessages();
+    }
+  }, [updateMessages]);
 
   const sendMessage = useCallback(
     async (text: string) => {
@@ -43,6 +61,7 @@ export function useClaudeStream(
       setError(null);
       setIsStreaming(true);
       abortedRef.current = false;
+      lineBufferRef.current = "";
 
       // Add user message immediately
       accumulatorRef.current.addUserMessage(text);
@@ -80,33 +99,56 @@ export function useClaudeStream(
           cwd: workingDirectory || undefined
         });
 
-        const output = await command.execute();
+        // Listen to stdout for streaming data
+        command.stdout.on("data", (data: string) => {
+          if (abortedRef.current) return;
 
-        // Process the JSON stream output
-        if (output.stdout) {
-          const lines = output.stdout.split('\n').filter(Boolean);
+          // Buffer partial lines and process complete lines
+          lineBufferRef.current += data;
+          const lines = lineBufferRef.current.split('\n');
+
+          // Keep the last partial line in the buffer
+          lineBufferRef.current = lines.pop() || "";
+
+          // Process complete lines
           for (const line of lines) {
-            const event = parseStreamLine(line);
-            if (event) {
-              accumulatorRef.current.processEvent(event);
-              if (event.type === "system" && (event as any).subtype === "init") {
-                setSessionId((event as any).session_id);
-              }
+            if (line.trim()) {
+              processLine(line);
             }
           }
-          updateMessages();
+        });
+
+        // Listen to stderr for errors
+        command.stderr.on("data", (data: string) => {
+          console.debug("Claude stderr:", data);
+        });
+
+        // Spawn the process
+        const child = await command.spawn();
+        childRef.current = child;
+
+        // Wait for the process to complete
+        const status = await child.status;
+
+        // Process any remaining buffered data
+        if (lineBufferRef.current.trim()) {
+          processLine(lineBufferRef.current);
+          lineBufferRef.current = "";
         }
 
+        childRef.current = null;
         setIsStreaming(false);
-        if (output.code !== 0) {
-          setError(`Claude exited with code ${output.code}: ${output.stderr}`);
+
+        if (status.code !== 0 && !abortedRef.current) {
+          setError(`Claude exited with code ${status.code}`);
         }
       } catch (err) {
+        childRef.current = null;
         setIsStreaming(false);
         setError(`Failed to run claude: ${err}`);
       }
     },
-    [isStreaming, workingDirectory, model, sessionId, resumeSessionId, updateMessages]
+    [isStreaming, workingDirectory, model, sessionId, resumeSessionId, updateMessages, processLine]
   );
 
   const stopStream = useCallback(() => {
@@ -127,6 +169,7 @@ export function useClaudeStream(
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      abortedRef.current = true;
       if (childRef.current) {
         childRef.current.kill();
       }
