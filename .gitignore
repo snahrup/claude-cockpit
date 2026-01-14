@@ -30,3 +30,6 @@ src-tauri/target/
 # Temporary files
 *.tmp
 *.temp
+
+# OpenMemory - IDE/Assistant specific rules
+.windsurf\rules\openmemory.md

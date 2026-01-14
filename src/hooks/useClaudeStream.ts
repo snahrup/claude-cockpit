@@ -72,49 +72,38 @@ export function useClaudeStream(
         args.push("--resume", resumeSessionId);
       }
 
-      // Add the prompt
-      args.push("--print", "--prompt", text);
+      // Add the prompt as positional argument
+      args.push(text);
 
       try {
-        const command = Command.create("claude", args);
+        const command = Command.create("claude", args, {
+          cwd: workingDirectory || undefined
+        });
 
-        command.stdout.on("data", (line: string) => {
-          if (abortedRef.current) return;
+        const output = await command.execute();
 
-          const event = parseStreamLine(line);
-          if (event) {
-            accumulatorRef.current.processEvent(event);
-
-            // Update session ID if we get it
-            if (event.type === "init" && event.session_id) {
-              setSessionId(event.session_id);
+        // Process the JSON stream output
+        if (output.stdout) {
+          const lines = output.stdout.split('\n').filter(Boolean);
+          for (const line of lines) {
+            const event = parseStreamLine(line);
+            if (event) {
+              accumulatorRef.current.processEvent(event);
+              if (event.type === "system" && (event as any).subtype === "init") {
+                setSessionId((event as any).session_id);
+              }
             }
-
-            updateMessages();
           }
-        });
+          updateMessages();
+        }
 
-        command.stderr.on("data", (line: string) => {
-          console.debug("claude stderr:", line);
-        });
-
-        command.on("close", (data) => {
-          setIsStreaming(false);
-          if (data.code !== 0 && !abortedRef.current) {
-            setError(`Claude exited with code ${data.code}`);
-          }
-        });
-
-        command.on("error", (err) => {
-          setIsStreaming(false);
-          setError(`Error: ${err}`);
-        });
-
-        const child = await command.spawn();
-        childRef.current = child;
+        setIsStreaming(false);
+        if (output.code !== 0) {
+          setError(`Claude exited with code ${output.code}: ${output.stderr}`);
+        }
       } catch (err) {
         setIsStreaming(false);
-        setError(`Failed to spawn claude: ${err}`);
+        setError(`Failed to run claude: ${err}`);
       }
     },
     [isStreaming, workingDirectory, model, sessionId, resumeSessionId, updateMessages]

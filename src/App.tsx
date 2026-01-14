@@ -47,7 +47,8 @@ function App() {
         messageCount: messages.length,
       });
     }
-  }, [sessionId, workingDirectory, model, messages.length, saveSession]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
 
   const handleSelectDirectory = useCallback(
     (path: string) => {

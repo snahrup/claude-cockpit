@@ -62,9 +62,46 @@ export class MessageAccumulator {
 
   processEvent(event: StreamEvent): void {
     switch (event.type) {
+      case "system":
+        // Handle system events - check subtype for init
+        if ((event as any).subtype === "init") {
+          this.sessionId = (event as any).session_id;
+          this.model = (event as any).model;
+        }
+        break;
+
       case "init":
         this.sessionId = event.session_id;
         this.model = event.model;
+        break;
+
+      case "assistant":
+        // CLI sends assistant message with message object containing content array
+        const assistantEvent = event as any;
+        const messageContent: ContentBlock[] = [];
+
+        if (assistantEvent.message && assistantEvent.message.content) {
+          for (const block of assistantEvent.message.content) {
+            if (block.type === "text") {
+              messageContent.push({ type: "text", text: block.text });
+            } else if (block.type === "tool_use") {
+              messageContent.push({
+                type: "tool_use",
+                id: block.id,
+                name: block.name,
+                input: block.input,
+              });
+            }
+          }
+        }
+
+        if (messageContent.length > 0) {
+          this.messages.push({
+            role: "assistant",
+            content: messageContent,
+            timestamp: Date.now(),
+          });
+        }
         break;
 
       case "message_start":
@@ -118,6 +155,9 @@ export class MessageAccumulator {
       case "error":
         console.error("Stream error:", event.error.message);
         break;
+
+      default:
+        // Unhandled event type - ignore
     }
   }
 

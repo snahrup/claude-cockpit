@@ -28,13 +28,6 @@
   },
   "plugins": {
     "shell": {
-      "scope": [
-        {
-          "name": "claude",
-          "cmd": "claude",
-          "args": true
-        }
-      ],
       "open": true
     }
   }
