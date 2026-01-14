@@ -99,55 +99,62 @@ export function useClaudeStream(
           cwd: workingDirectory || undefined
         });
 
-        // Listen to stdout for streaming data
-        command.stdout.on("data", (data: string) => {
-          if (abortedRef.current) return;
+        // Create a promise that resolves when process completes
+        const processComplete = new Promise<{ code: number | null; error?: string }>((resolve) => {
+          // Listen to stdout for streaming data
+          command.stdout.on("data", (data: string) => {
+            if (abortedRef.current) return;
 
-          // Buffer partial lines and process complete lines
-          lineBufferRef.current += data;
-          const lines = lineBufferRef.current.split('\n');
+            // Buffer partial lines and process complete lines
+            lineBufferRef.current += data;
+            const lines = lineBufferRef.current.split('\n');
 
-          // Keep the last partial line in the buffer
-          lineBufferRef.current = lines.pop() || "";
+            // Keep the last partial line in the buffer
+            lineBufferRef.current = lines.pop() || "";
 
-          // Process complete lines
-          for (const line of lines) {
-            if (line.trim()) {
-              processLine(line);
+            // Process complete lines
+            for (const line of lines) {
+              if (line.trim()) {
+                processLine(line);
+              }
             }
-          }
-        });
+          });
 
-        // Listen to stderr for errors
-        command.stderr.on("data", (data: string) => {
-          console.debug("Claude stderr:", data);
-        });
+          // Listen to stderr
+          command.stderr.on("data", (data: string) => {
+            console.debug("Claude stderr:", data);
+          });
 
-        // Handle process close
-        command.on("close", (data) => {
-          // Process any remaining buffered data
-          if (lineBufferRef.current.trim()) {
-            processLine(lineBufferRef.current);
-            lineBufferRef.current = "";
-          }
+          // Handle process close
+          command.on("close", (data) => {
+            // Process any remaining buffered data
+            if (lineBufferRef.current.trim()) {
+              processLine(lineBufferRef.current);
+              lineBufferRef.current = "";
+            }
+            resolve({ code: data.code });
+          });
 
-          childRef.current = null;
-          setIsStreaming(false);
-
-          if (data.code !== 0 && !abortedRef.current) {
-            setError(`Claude exited with code ${data.code}`);
-          }
-        });
-
-        command.on("error", (error) => {
-          childRef.current = null;
-          setIsStreaming(false);
-          setError(`Claude error: ${error}`);
+          command.on("error", (err) => {
+            resolve({ code: -1, error: String(err) });
+          });
         });
 
         // Spawn the process
         const child = await command.spawn();
         childRef.current = child;
+
+        // Wait for process to complete
+        const result = await processComplete;
+
+        childRef.current = null;
+        setIsStreaming(false);
+
+        if (result.error) {
+          setError(`Claude error: ${result.error}`);
+        } else if (result.code !== 0 && !abortedRef.current) {
+          setError(`Claude exited with code ${result.code}`);
+        }
       } catch (err) {
         childRef.current = null;
         setIsStreaming(false);
