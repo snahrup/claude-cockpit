@@ -13,7 +13,7 @@
       "allow": [
         {
           "name": "claude",
-          "cmd": "C:\\Users\\snahrup\\.local\\bin\\claude.exe",
+          "cmd": "claude",
           "args": true
         }
       ]
@@ -23,7 +23,7 @@
       "allow": [
         {
           "name": "claude",
-          "cmd": "C:\\Users\\snahrup\\.local\\bin\\claude.exe",
+          "cmd": "claude",
           "args": true
         }
       ]
